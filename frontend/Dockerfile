@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build the static site --------------------------------------------------------------------
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
