@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TicketTracker.Api.Auth;
 using TicketTracker.Api.Data;
 using TicketTracker.Api.Infrastructure;
 
@@ -9,6 +10,7 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 
 
 builder.Services
     .AddTicketTrackerDatabase()
+    .AddTicketTrackerAuth()
     .AddTicketTrackerApi();
 
 var app = builder.Build();
@@ -43,6 +45,8 @@ if (hostsSpa)
     app.UseStaticFiles();
 }
 
+app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
