@@ -29,15 +29,15 @@ jobs:
         Server=tcp:${{ vars.AZURE_SQL_SERVER }}.database.windows.net,1433;Database=TicketTracker;
         Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Connection Timeout=120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -60,7 +60,7 @@ jobs:
           dotnet ef migrations bundle --project src/TicketTracker.Api --configuration Release --output ../efbundle
 
       - name: Sign in to Azure (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}

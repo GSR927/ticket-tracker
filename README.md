@@ -277,7 +277,7 @@ Validation failure (400):
   "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": { "title": ["Title must be at most 120 characters."] },
-  "traceId": "00-…"
+  "trace_id": "00-…"
 }
 ```
 
