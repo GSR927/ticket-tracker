@@ -1,0 +1,93 @@
+# Full stack on one machine:  docker compose up --build   ->   http://localhost:8080
+# Secrets come from .env (git-ignored). Create it with scripts/new-env.ps1 (Windows) or
+# scripts/new-env.sh (macOS/Linux), or copy .env.example and fill it in.
+name: ticket-tracker
+
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+    ports:
+      - "127.0.0.1:1433:1433" # reachable from this computer only, for tools like SSMS / Azure Data Studio
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  # One-off job: applies the EF Core migrations with the admin login, then exits.
+  migrate:
+    build:
+      context: ./backend
+      target: migrator
+    <<: *hardening
+    tmpfs:
+      - /tmp
+    environment:
+      MIGRATIONS_CONNECTION_STRING: "Server=db;Database=TicketTracker;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # One-off job: creates the API's own SQL login with read/write access to data only (no DDL, no admin).
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    entrypoint: ["/bin/bash", "/scripts/create-app-login.sh"]
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env (see .env.example)}
+    volumes:
+      - ./infra/docker/create-app-login.sh:/scripts/create-app-login.sh:ro
+      - ./infra/docker/create-app-login.sql:/scripts/create-app-login.sql:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      target: final
+    <<: *hardening
+    tmpfs:
+      - /tmp
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Server=db;Database=TicketTracker;User Id=ticket_tracker_app;Password=${APP_DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env (see .env.example)}
+      # The "__Host-" cookie prefix requires HTTPS; this local stack is served over plain http://localhost.
+      Auth__CookieName: tt_session
+      Swagger__Enabled: "true"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+    <<: *hardening
+    tmpfs:
+      - /tmp
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  sqldata:
