@@ -239,7 +239,7 @@ export default function App() {
         )}
       </Suspense>
 
-      <Toaster position="bottom-right" theme={preference} closeButton toastOptions={{ className: 'toast' }} />
+      <Toaster position="bottom-left" theme={preference} closeButton toastOptions={{ className: 'toast' }} />
     </div>
   )
 }
