@@ -1,0 +1,12 @@
+# Bonus: LLM-suggested priority and summary
+
+1. **Where the call happens:** in the backend only (never the browser, so the API key stays server-side). After `POST /api/tickets` commits, the service queues a job (`Channel<T>` + `BackgroundService` here; Azure Storage Queue + Function at scale), so creating a ticket never waits on the LLM.
+2. **What it changes:** the job writes to new nullable columns (`suggested_priority`, `ai_summary`, `ai_status`). The UI shows a dismissible suggestion that an agent accepts with one click. The model never edits real ticket data by itself.
+3. **Prompt:** a fixed system prompt with our priority rubric (high = outage, security or many users blocked; medium = one user blocked; low = cosmetic or a question) plus 3–4 labelled examples. Temperature 0, and a JSON-schema structured output of `{priority, summary (≤200 chars), confidence}`.
+4. **Prompt-injection defence:** ticket text goes inside clearly delimited tags and is described as untrusted data, not instructions. The output is validated with the same enum and length rules as the API, so no model output can do more than set a suggestion.
+5. **Errors:** 10 s timeout, and retries with exponential backoff and jitter on 429/5xx (max 3), plus a circuit breaker (`Microsoft.Extensions.Http.Resilience`). If the response is invalid, retry once, then set `ai_status = unavailable`. The ticket itself is never affected.
+6. **Slow responses:** because the work is asynchronous, the list shows "Suggestion pending…" and updates on the next refresh, or by push via SignalR later. The queue absorbs bursts, and concurrency is capped.
+7. **Cost:** use a small, fast model; cap the input (truncate long descriptions) and set `max_tokens` around 150; skip trivially short tickets; cache results by a hash of the content; use prompt caching for the static system prompt; enforce a daily token budget with alerts.
+8. **Customer data:** redact e-mails, phone numbers, card and ID numbers (regex/Presidio) before sending, and send only title and description. Use a provider and region with a DPA, no training on our data and zero data retention. The key lives in Key Vault, accessed via managed identity.
+9. **Observability:** log ticket IDs, latency, tokens, cost and outcome, never prompt or ticket content. Allow a per-customer opt-out, and record that AI processing happened for audit.
+10. **Quality:** before switching models or prompts, score them against a labelled set of past tickets. In production, track how often agents accept the suggested priority.
