@@ -1,0 +1,33 @@
+# ---- Secrets / local config (never commit) ----
+.env
+*.env.local
+appsettings.*.local.json
+secrets.json
+
+# ---- .NET ----
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*/
+publish/
+efbundle
+efbundle.exe
+
+# ---- Node / frontend ----
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# ---- Editors / OS ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.swp
