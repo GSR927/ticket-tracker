@@ -17,14 +17,14 @@ RUN dotnet tool restore \
       --configuration Release --output /app/efbundle
 
 # ---- Migrator image: runs once with an admin connection, then exits ----------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS migrator
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS migrator
 WORKDIR /app
 COPY --from=bundle /app/efbundle ./efbundle
 USER $APP_UID
 ENTRYPOINT ["/bin/sh", "-c", "exec ./efbundle --connection \"$MIGRATIONS_CONNECTION_STRING\""]
 
 # ---- Runtime image: non-root, no SDK, only the published app ------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_NOLOGO=true
