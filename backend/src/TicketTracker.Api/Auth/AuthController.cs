@@ -16,7 +16,6 @@ namespace TicketTracker.Api.Auth;
 /// </summary>
 [ApiController]
 [Route("api/auth")]
-[Produces(MediaTypeNames.Application.Json)]
 public sealed class AuthController(
     AuthService authService,
     JwtTokenService tokenService,

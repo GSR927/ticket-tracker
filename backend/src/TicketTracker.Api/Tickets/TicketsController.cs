@@ -10,7 +10,6 @@ namespace TicketTracker.Api.Tickets;
 /// </summary>
 [ApiController]
 [Route("api/tickets")]
-[Produces(MediaTypeNames.Application.Json)]
 public sealed class TicketsController(ITicketService tickets) : ControllerBase
 {
     /// <summary>Lists tickets (newest first) with optional status/priority filters, title search and pagination.</summary>

@@ -30,7 +30,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
             return;
         }
 
-        _container = new MsSqlBuilder().WithImage(SqlServerImage).Build();
+        _container = new MsSqlBuilder(SqlServerImage).Build();
         await _container.StartAsync();
         _serverConnectionString = _container.GetConnectionString();
     }
