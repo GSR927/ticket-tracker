@@ -165,7 +165,7 @@ using Microsoft.EntityFrameworkCore;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 
-// ----- Contracts: only what clients may send / see -----------------------------------------------
+// ----- Contracts: only what clients may send / see
 public sealed record OrderResponse(int Id, int CustomerId, decimal Total, decimal Tax, DateTimeOffset CreatedAt);
 
 public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
@@ -185,7 +185,7 @@ public sealed class OrderLineRequest
     [Range(1, 1000)] public int Quantity { get; init; }
 }
 
-// ----- Typed HTTP client for the tax service (IHttpClientFactory manages sockets and DNS) ----------
+// ----- Typed HTTP client for the tax service (IHttpClientFactory manages sockets and DNS)
 public interface ITaxClient
 {
     Task<decimal> GetTaxAsync(int orderId, CancellationToken cancellationToken);
@@ -209,11 +209,10 @@ public sealed class TaxClient(HttpClient http) : ITaxClient
 
 public sealed class TaxServiceException(string message) : Exception(message);
 
-// ----- Controller ------------------------------------------------------------------------------------
+// ----- Controller -----
 [ApiController]
 [Route("api/orders")]
 [Authorize(Policy = "Orders")] // only staff allowed to work with orders
-[Produces("application/json")]
 public sealed class OrdersController(ShopDbContext db, ITaxClient taxClient, ILogger<OrdersController> logger)
     : ControllerBase
 {
