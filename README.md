@@ -10,7 +10,7 @@ A small full-stack app that lets a support team log, triage and close tickets.
 |---|---|---|
 | ![Edit drawer](docs/screenshots/edit-drawer.png) | ![Dark theme](docs/screenshots/queue-dark-filtered.png) | ![Mobile](docs/screenshots/mobile.png) |
 
-**Live demo:** _add the URL here after deploying (see [docs/azure-deployment.md](docs/azure-deployment.md))._
+**Live demo:** not hosted. Deploying to Azure needs a subscription, which I didn't have for this assessment. The deployment itself is complete and ready to run (infrastructure as code plus a CI/CD workflow); see [Deploying to Azure](#deploying-to-azure). To try the app, use the [Quick start](#quick-start), where Option C needs only Node.js.
 
 **Other parts of the challenge:** [Part 2 code review → `REVIEW.md`](REVIEW.md) · [Bonus LLM design → `BONUS.md`](BONUS.md)
 
@@ -26,9 +26,10 @@ A small full-stack app that lets a support team log, triage and close tickets.
 6. [Security](#security)
 7. [Testing](#testing)
 8. [Configuration](#configuration)
-9. [Project structure](#project-structure)
-10. [Assumptions](#assumptions)
-11. [What I would improve with more time](#what-i-would-improve-with-more-time)
+9. [Deploying to Azure](#deploying-to-azure)
+10. [Project structure](#project-structure)
+11. [Assumptions](#assumptions)
+12. [What I would improve with more time](#what-i-would-improve-with-more-time)
 
 ---
 
@@ -140,7 +141,7 @@ dotnet test
 | *Nice to have:* Docker / docker-compose | [`docker-compose.yml`](docker-compose.yml) |
 | *Nice to have:* JWT login | Cookie-carried JWT; only signed-in users can create, edit or delete |
 | *Nice to have:* CI pipeline | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
-| *Nice to have:* Azure deployment | Bicep + OIDC workflow: [`infra/azure`](infra/azure), [`deploy-azure.yml`](.github/workflows/deploy-azure.yml), [guide](docs/azure-deployment.md) |
+| *Nice to have:* Azure deployment | Ready to deploy, not hosted (no subscription available): Bicep + OIDC workflow, [`infra/azure`](infra/azure), [`deploy-azure.yml`](.github/workflows/deploy-azure.yml), [guide](docs/azure-deployment.md) |
 | Meaningful commit history | One commit per step: domain → API → auth → tests → web → Docker → CI → Azure → docs |
 
 ---
@@ -377,6 +378,38 @@ so tests are isolated and also prove that the migrations apply. CI additionally 
 | `Swagger:Enabled` | `false` (`true` in Development, Docker and the demo deployment) | |
 
 ---
+
+## Deploying to Azure
+
+Everything needed for a free-tier deployment is in the repository. It isn't live only because it needs an
+Azure subscription. Running it is a one-time setup of about 20 minutes; after that, **every push to `main`
+deploys automatically**.
+
+| Piece | Azure service (free tier) |
+|---|---|
+| API + React app on one origin | App Service, Linux **F1** plan |
+| Database | Azure SQL Database serverless, **free offer** (auto-pauses instead of billing) |
+| CI/CD | GitHub Actions → Azure with **OIDC** (no stored passwords) |
+
+**Steps** (full commands in [docs/azure-deployment.md](docs/azure-deployment.md)):
+
+1. **Sign in and create a resource group:** `az login`, then `az group create`.
+2. **Provision the infrastructure:** `az deployment group create --template-file infra/azure/main.bicep` with
+   your Entra object ID and a random JWT key. This creates the web app (with a managed identity), the SQL
+   server (Entra-only auth, no SQL passwords) and the free database.
+3. **Create the GitHub deploy identity:** an Entra app registration with a federated credential for this
+   repository's `production` environment, allowed to deploy only this web app and SQL server.
+4. **Grant database access:** run [`infra/azure/grant-database-access.sql`](infra/azure/grant-database-access.sql)
+   once in the portal's Query editor. The web app gets read/write on data; the deploy identity can also apply migrations.
+5. **Configure GitHub:**
+   - create a `production` environment;
+   - add the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`;
+   - add the variables `AZURE_WEBAPP_NAME`, `AZURE_SQL_SERVER` and `AZURE_RESOURCE_GROUP`.
+6. **Deploy:** push to `main`, or run **Actions → Deploy to Azure**. The
+   [workflow](.github/workflows/deploy-azure.yml) builds the React app into the API's `wwwroot`, applies EF Core
+   migrations through a temporary firewall rule, deploys, and smoke-tests `/health`.
+
+Until the `AZURE_WEBAPP_NAME` variable exists, the deploy workflow is skipped, so CI stays green on forks too.
 
 ## Project structure
 
